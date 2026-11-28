@@ -103,8 +103,8 @@ html[data-theme=dark][data-color=logseq] {
   --v-line: #26322f;
   --v-ink: #d9e2de;
   --v-ink-soft: #95a39e;
-  --v-spine: #090e0d;
-  --v-spine-raised: #172420;
+  --v-spine: #112622;
+  --v-spine-raised: #1c3a33;
   --v-spine-text: #a7b8b2;
   --v-spine-text-strong: #eef3f0;
   --v-link: #5bc0ae;
@@ -171,7 +171,7 @@ html[data-color=logseq][data-theme] {
   --ls-tag-text-color: var(--v-brass);
   --ls-tag-text-hover-color: var(--v-brass-bright);
   --ls-tag-text-opacity: 1;
-  --ls-block-bullet-color: color-mix(in srgb, var(--v-ink) 30%, transparent);
+  --ls-block-bullet-color: color-mix(in srgb, var(--v-ink) 38%, transparent);
   --ls-block-bullet-active-color: var(--v-brass);
   --ls-block-bullet-border-color: color-mix(in srgb, var(--v-brass) 35%, transparent);
   --ls-block-highlight-color: color-mix(in srgb, var(--v-link) 14%, transparent);
@@ -300,7 +300,7 @@ html[data-color=logseq] .left-sidebar-inner {
       &::before {
         content: '';
         position: absolute;
-        left: -10px;
+        left: 0;
         top: 7px;
         bottom: 7px;
         width: 3px;
@@ -313,6 +313,26 @@ html[data-color=logseq] .left-sidebar-inner {
         opacity: 1;
       }
     }
+  }
+
+  .sidebar-content-group-inner > .hd {
+    background-color: var(--v-spine);
+
+    .wrap-th {
+      color: var(--v-spine-text);
+      opacity: 0.6;
+    }
+  }
+
+  :is(li.recent-item, li.favorite-item) > a,
+  :is(li.recent-item, li.favorite-item) .page-title,
+  :is(li.recent-item, li.favorite-item) .page-title * {
+    color: var(--v-spine-text);
+  }
+
+  :is(li.recent-item, li.favorite-item) > a:hover {
+    background-color: var(--v-spine-raised);
+    color: var(--v-spine-text-strong);
   }
 
   .sidebar-content-group-name,
@@ -331,9 +351,33 @@ html[data-color=logseq] .left-sidebar-inner {
 
 /* ---------- Header ---------- */
 
+html[data-color=logseq] main.theme-container-inner {
+  --left-sidebar-bg-color: var(--v-spine);
+}
+
 html[data-color=logseq] .cp__header {
   box-shadow: none;
   border-bottom: 0;
+}
+
+/* Carry the spine up through the header while the sidebar is open. */
+@media (min-width: 640px) {
+  html[data-color=logseq] .ls-left-sidebar-open .cp__header {
+    background: linear-gradient(
+      to right,
+      var(--v-spine) 0 var(--ls-left-sidebar-width),
+      var(--v-paper) var(--ls-left-sidebar-width)
+    );
+
+    > .l :is(button, a, svg) {
+      color: var(--v-spine-text);
+    }
+
+    > .l :is(button, a):hover {
+      color: var(--v-spine-text-strong);
+      background-color: var(--v-spine-raised);
+    }
+  }
 }
 
 /* ---------- Blocks ---------- */
