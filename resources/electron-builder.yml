@@ -1,4 +1,4 @@
-appId: com.logseq.logseq
+appId: com.jlorenzoururahy.valorian
 electronUpdaterCompatibility: ">=2.16"
 
 directories:
@@ -43,8 +43,8 @@ protocols:
 
 publish:
   - provider: github
-    owner: logseq
-    repo: logseq
+    owner: JLorenzoUrurahy
+    repo: Valorian
 
 extraResources:
   - from: .agents/skills/logseq-cli/SKILL.md
