@@ -5,17 +5,12 @@ R = sys.argv[1]  # repo root
 S = 4096  # supersample canvas
 
 def lerp(a,b,t): return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
-C1, C2 = (76, 29, 149), (13, 148, 136)   # violet -> teal
+PINE, PAPER, BRASS = (21, 48, 43), (241, 242, 238), (201, 154, 62)
 
 def gradient(size):
-    g = Image.new('RGB', (size, size))
-    px = g.load()
-    for y in range(size):
-        for x in range(size):
-            px[x, y] = lerp(C1, C2, (x + y) / (2 * size - 2))
-    return g
+    return Image.new('RGB', (size, size), PINE)
 
-def mark(size, color, scale=1.0):
+def mark(size, color, scale=1.0, node=None):
     """White V with a node dot, on transparent, centred."""
     im = Image.new('RGBA', (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -26,7 +21,7 @@ def mark(size, color, scale=1.0):
     for p in (top_l, bottom, top_r):
         d.ellipse([p[0]-w/2, p[1]-w/2, p[0]+w/2, p[1]+w/2], fill=color)
     r = w * 0.95; nd = (top_r[0], top_r[1])
-    d.ellipse([nd[0]-r, nd[1]-r, nd[0]+r, nd[1]+r], fill=color)
+    d.ellipse([nd[0]-r, nd[1]-r, nd[0]+r, nd[1]+r], fill=node or color)
     return im
 
 def tile(size, pad=0.0, radius=0.225):
@@ -38,7 +33,7 @@ def tile(size, pad=0.0, radius=0.225):
                                          radius=int((full - 2 * inset) * radius), fill=255)
     out = Image.new('RGBA', (full, full), (0, 0, 0, 0))
     out.paste(bg, (0, 0), m)
-    mk = mark(full, (255, 255, 255, 255), scale=1 - 2 * pad)
+    mk = mark(full, PAPER + (255,), scale=1 - 2 * pad, node=BRASS + (255,))
     out.alpha_composite(mk)
     return out.resize((size, size), Image.LANCZOS)
 
@@ -59,4 +54,4 @@ for p in ['resources/icons/logseq.icns', 'resources/icons/logseq_big_sur.icns']:
     save(bigsur, p)
 # Android adaptive icon: background = gradient, foreground = mark in safe zone (66%)
 save(gradient(432).convert('RGBA'), 'resources/mobile/android/icon-background.png')
-save(mark(S, (255,255,255,255), scale=0.62).resize((432,432), Image.LANCZOS), 'resources/mobile/android/icon-foreground.png')
+save(mark(S, PAPER + (255,), scale=0.62, node=BRASS + (255,)).resize((432,432), Image.LANCZOS), 'resources/mobile/android/icon-foreground.png')
