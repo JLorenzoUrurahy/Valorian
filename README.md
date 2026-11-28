@@ -1,3 +1,5 @@
+<p align="center"><img src="resources/icons/logseq_big_sur.png" height="160" alt="Logo Valorian"/></p>
+
 <h1 align="center">Valorian</h1>
 
 <h4 align="center">Plataforma de notas e gestão de conhecimento, privada e de código aberto.</h4>
