@@ -1,13 +1,13 @@
 {
-  "name": "Logseq",
-  "productName": "Logseq",
+  "name": "Valorian",
+  "productName": "Valorian",
   "version": "2.0.3",
   "packageManager": "pnpm@10.33.0",
   "main": "electron.js",
-  "author": "Logseq",
+  "author": "JLorenzoUrurahy",
   "license": "AGPL-3.0",
   "description": "A privacy-first, open-source platform for knowledge management and collaboration.",
-  "repository": "https://github.com/logseq/logseq",
+  "repository": "https://github.com/JLorenzoUrurahy/Valorian",
   "scripts": {
     "electron:dev": "electron .",
     "electron:debug": "electron --inspect=9229 .",
