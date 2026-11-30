@@ -526,6 +526,10 @@
   (let [electron-mac? (and util/mac? (util/electron?))
         rtc-graphs (rfx/use-sub [:rtc/graphs])
         rtc-state (rfx/use-sub [:rtc/state])
+        ;; re-render on sign-in and when the repo list changes: the sync
+        ;; button below reads both outside of a subscription
+        _refresh-token (rfx/use-sub [:auth/refresh-token])
+        _repos (rfx/use-sub [:me :repos])
         db-rtc-uuid (use-db-rtc-uuid current-repo)
         default-home-page (get-in (state/config-for-repo (rfx/use-sub [:config])
                                                          (state/get-current-repo))

@@ -66,12 +66,11 @@
 (deftest default-urls-are-returned-when-no-custom-url
   (testing "db-sync-ws-url returns default when no custom URL is set"
     ;; In test environment, node-test? is true so get-custom-sync-server-url
-    ;; always returns nil, meaning we always get the default
-    (is (string? (config/db-sync-ws-url)))
+    ;; always returns nil, meaning we always get the default (the page origin,
+    ;; which is nil outside a browser)
     (is (= config/default-db-sync-ws-url (config/db-sync-ws-url))))
 
   (testing "db-sync-http-base returns default when no custom URL is set"
-    (is (string? (config/db-sync-http-base)))
     (is (= config/default-db-sync-http-base (config/db-sync-http-base)))))
 
 (deftest valid-sync-server-url?-test

@@ -5,7 +5,6 @@
             [cljs-time.coerce :as tc]
             [cljs-time.core :as t]
             [cljs.core.async :as async :refer [<! go timeout]]
-            [clojure.set :as set]
             [clojure.string :as string]
             [electron.ipc :as ipc]
             [frontend.common.thread-api :refer [def-thread-api]]
@@ -16,9 +15,6 @@
             [frontend.state :as state]
             [frontend.util :as util]
             [logseq.common.path :as path]
-            [goog.crypt :as crypt]
-            [goog.crypt.Hmac]
-            [goog.crypt.Sha256]
             [goog.crypt.base64 :as base64]
             [promesa.core :as p]))
 
@@ -124,35 +120,12 @@
                      (js/console.warn :persist-auth-file-failed error)
                      nil))))))
 
-(defn- clear-cognito-tokens!
-  "Clear tokens for cognito's localstorage, prefix is 'CognitoIdentityServiceProvider'"
-  []
-  (let [prefix "CognitoIdentityServiceProvider."]
-    (doseq [key (js/Object.keys js/localStorage)]
-      (when (string/starts-with? key prefix)
-        (js/localStorage.removeItem key)))))
-
-(defn auto-fill-refresh-token-from-cognito!
-  []
-  (let [prefix "CognitoIdentityServiceProvider."
-        refresh-token-key (some #(when (string/starts-with? % prefix)
-                                   (when (string/ends-with? % "refreshToken")
-                                     %))
-                                (js/Object.keys js/localStorage))]
-    (when refresh-token-key
-      (let [refresh-token (js/localStorage.getItem refresh-token-key)]
-        (when (and refresh-token (not= refresh-token "undefined"))
-          (state/set-auth-refresh-token refresh-token)
-          (js/localStorage.setItem "refresh-token" refresh-token)
-          (persist-auth-file!))))))
-
 (defn- clear-tokens
   ([]
    (state/set-auth-id-token nil)
    (state/set-auth-access-token nil)
    (state/set-auth-refresh-token nil)
    (set-token-to-localstorage! "" "" "")
-   (clear-cognito-tokens!)
    (persist-auth-file!))
   ([except-refresh-token?]
    (state/set-auth-id-token nil)
@@ -184,9 +157,9 @@
 (defn- <refresh-tokens
   "return refreshed id-token, access-token"
   [refresh-token]
-  (http/post (str "https://" config/OAUTH-DOMAIN "/oauth2/token")
+  (http/post (config/oauth-token-url)
              {:form-params {:grant_type "refresh_token"
-                            :client_id config/COGNITO-CLIENT-ID
+                            :client_id config/AUTH-CLIENT-ID
                             :refresh_token refresh-token}}))
 
 (defn <refresh-id-token&access-token
@@ -267,14 +240,20 @@
         (when (and (not restored-from-cache?) (user-uuid))
           (state/pub-event! [:user/fetch-info-and-graphs]))))))
 
-(defn login-callback
-  [session]
-  (set-tokens!
-   (:jwtToken (:idToken session))
-   (:jwtToken (:accessToken session))
-   (:token (:refreshToken session)))
-  (auto-fill-refresh-token-from-cognito!)
+(defn login-with-tokens!
+  "Store the tokens returned by the Valorian /auth/login endpoint."
+  [{:keys [id_token access_token refresh_token]}]
+  (set-tokens! id_token access_token refresh_token)
   (state/pub-event! [:user/fetch-info-and-graphs]))
+
+(defn- revoke-refresh-token!
+  [refresh-token]
+  (when-let [auth-base (and (seq refresh-token) (config/auth-base))]
+    (-> (js/fetch (str auth-base "/logout")
+                  #js {:method "POST"
+                       :headers #js {"content-type" "application/json"}
+                       :body (js/JSON.stringify #js {:refresh_token refresh-token})})
+        (.catch (fn [error] (js/console.warn :revoke-refresh-token-failed error))))))
 
 (defn- clear-e2ee-password!
   []
@@ -284,38 +263,12 @@
                    (js/console.warn :clear-e2ee-password-failed error)
                    nil)))))
 
-(defn ^:export login-with-username-password-e2e
-  [username' password client-id client-secret]
-  (let [text-encoder (new js/TextEncoder)
-        key          (.encode text-encoder client-secret)
-        hasher       (new crypt/Sha256)
-        hmacer       (new crypt/Hmac hasher key)
-        secret-hash  (base64/encodeByteArray (.getHmac hmacer (str username' client-id)))
-        payload      {"AuthParameters" {"USERNAME"    username',
-                                        "PASSWORD"    password,
-                                        "SECRET_HASH" secret-hash}
-                      "AuthFlow"       "USER_PASSWORD_AUTH",
-                      "ClientId"       client-id}
-        headers      {"X-Amz-Target" "AWSCognitoIdentityProviderService.InitiateAuth",
-                      "Content-Type" "application/x-amz-json-1.1"}]
-    (go
-      (let [resp (<! (http/post config/COGNITO-IDP {:headers headers
-                                                    :body    (js/JSON.stringify (clj->js payload))}))]
-        (assert (= 200 (:status resp)))
-        (let [body          (js->clj (js/JSON.parse (:body resp)))
-              access-token  (get-in body ["AuthenticationResult" "AccessToken"])
-              id-token      (get-in body ["AuthenticationResult" "IdToken"])
-              refresh-token (get-in body ["AuthenticationResult" "RefreshToken"])]
-          (set-tokens! id-token access-token refresh-token)
-          (state/pub-event! [:user/fetch-info-and-graphs])
-          {:id-token id-token :access-token access-token :refresh-token refresh-token})))))
-
 (defn logout []
+  (revoke-refresh-token! (state/get-auth-refresh-token))
   (clear-e2ee-password!)
   (clear-tokens)
   (.clear js/localStorage)
   (state/clear-user-info!)
-  (state/pub-event! [:user/logout])
   (state/set-state! :auth/current-login-user :logout))
 
 (defn upgrade []
@@ -363,8 +316,7 @@
   []
   (boolean (or
             config/dev?
-            (some? (config/get-custom-sync-server-url))
-            (seq (set/intersection (state/user-groups) #{"team" "rtc_2025_07_10"})))))
+            (some? (config/db-sync-http-base)))))
 
 (defn can-list-remote-graphs?
   "True when a logged-in user can fetch and display remote/synced graphs.
@@ -373,8 +325,7 @@
   from `rtc-group?`, which still gates upload/RTC feature UI."
   []
   (boolean (and (logged-in?)
-                (or (config/get-custom-sync-server-url)
-                    config/default-db-sync-http-base))))
+                (config/db-sync-http-base))))
 
 (defn alpha-user?
   []
@@ -404,21 +355,6 @@
     [repo]
     (= (get-user-type repo) "member"))
 
-(defn <upload-user-avatar
-  [avatar-str]
-  (when-let [token (state/get-auth-id-token)]
-    (p/let [{:keys [status body] :as resp}
-            (http/post
-             (str "https://" config/API-DOMAIN "/logseq/get_presigned_user_avatar_put_url")
-             {:oauth-token token
-              :with-credentials? false})]
-      (when-not (http/unexceptional-status? status)
-        (throw (ex-info "failed to get presigned url" {:resp resp})))
-      (let [presigned-url (:presigned-url body)]
-        (p/let [{:keys [status]} (http/put presigned-url {:body avatar-str :with-credentials? false})]
-          (when-not (http/unexceptional-status? status)
-            (throw (ex-info "failed to upload avatar" {:resp resp}))))))))
-
 (defn- guard-ex
   [x]
   (when (instance? ExceptionInfo x) x))
@@ -436,7 +372,7 @@
 
 (defn- <request-once [api-name body token]
   (go
-    (let [resp (http/post (str "https://" config/API-DOMAIN "/file-sync/" api-name)
+    (let [resp (http/post (str (config/auth-base) "/file-sync/" api-name)
                           {:oauth-token token
                            :body (js/JSON.stringify (clj->js body))
                            :with-credentials? false})]

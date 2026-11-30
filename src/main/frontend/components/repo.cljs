@@ -63,6 +63,8 @@
     (notification/show! (t :encryption/wrong-password) :error false)))
 
 (defn- graph-e2ee-enabled?
+  "Graphs are unencrypted unless they say otherwise: the Valorian server is the
+  owner's own, and its API (used by DOT) cannot read encrypted graphs."
   [{:keys [url graph-e2ee?] :as graph}]
   (cond
     (contains? graph :graph-e2ee?)
@@ -70,10 +72,10 @@
 
     (= url (state/get-current-repo))
     (p/let [e2ee? (<invoke-db-worker :thread-api/get-key-value url :logseq.kv/graph-rtc-e2ee?)]
-      (if (nil? e2ee?) true (true? e2ee?)))
+      (true? e2ee?))
 
     :else
-    (p/resolved true)))
+    (p/resolved false)))
 
 (defn- <ensure-current-graph-for-upload!
   [repo]
@@ -764,8 +766,9 @@
 (hsx/defc new-db-graph-inner
   [rtc-group?]
   (let [[creating-db? set-creating-db?] (hooks/use-state false)
-        [cloud? set-cloud?] (hooks/use-state false)
-        [graph-e2ee? set-graph-e2ee?] (hooks/use-state true)
+        ;; signed-in users sync new graphs to their Valorian server by default
+        [cloud? set-cloud?] (hooks/use-state (boolean (and rtc-group? (user-handler/logged-in?))))
+        [graph-e2ee? set-graph-e2ee?] (hooks/use-state false)
         [e2ee-rsa-key-ensured? set-e2ee-rsa-key-ensured?] (hooks/use-state nil)
         input-ref (hooks/create-ref)
         new-db-f (fn new-db-f

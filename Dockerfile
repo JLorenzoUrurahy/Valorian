@@ -1,36 +1,48 @@
-# NOTE: please keep it in sync with .github pipelines
-# NOTE: during testing make sure to change the branch below
-# NOTE: before running the build-docker GH action edit
-#       build-docker.yml and change the release channel from :latest to :testing
+# Valorian server image: web app + accounts + sync on one port (8080).
+# Built by .github/workflows/build-docker.yml and published to GHCR.
+# The build needs ~8 GB of RAM; build it in CI, not on a small VPS.
 
-# Builder image
-FROM clojure:temurin-11-tools-deps-1.11.1.1208-bullseye-slim as builder
+FROM clojure:temurin-21-tools-deps-bookworm-slim AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
-
-# Install reqs
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    ca-certificates \
-    apt-transport-https \
-    gpg \
-    build-essential libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
+      curl ca-certificates git python3 build-essential && \
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
+    apt-get install -y --no-install-recommends nodejs && \
+    corepack enable && corepack prepare pnpm@10.33.0 --activate && \
+    rm -rf /var/lib/apt/lists/*
 
-# install NodeJS & pnpm
-RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
-    apt-get update && apt-get install -y nodejs && \
-    corepack enable && corepack prepare pnpm@10.33.0 --activate
+WORKDIR /src
+COPY . .
 
-WORKDIR /data
+ENV NODE_OPTIONS=--max-old-space-size=6144
+RUN pnpm install --frozen-lockfile && pnpm release-app
 
-# build Logseq static resources
-RUN git clone -b master https://github.com/logseq/logseq.git .
+WORKDIR /src/deps/db-sync
+RUN pnpm install --ignore-workspace --frozen-lockfile && \
+    pnpm rebuild better-sqlite3 && \
+    pnpm build:node-adapter && \
+    pnpm prune --prod --ignore-workspace
 
-RUN pnpm install --config.network-timeout=240000
+FROM node:22-bookworm-slim
 
-RUN pnpm release
+ENV NODE_ENV=production \
+    PORT=8080 \
+    VALORIAN_DATA_DIR=/data \
+    VALORIAN_STATIC_DIR=/app/static \
+    VALORIAN_SYNC_ADAPTER=/app/db-sync/worker/dist/node-adapter.js
 
-# Web App Runner image
-FROM nginx:1.24.0-alpine3.17
+WORKDIR /app
+COPY --from=builder /src/static ./static
+COPY --from=builder /src/deps/db-sync/worker/dist/node-adapter.js ./db-sync/worker/dist/node-adapter.js
+COPY --from=builder /src/deps/db-sync/package.json ./db-sync/package.json
+COPY --from=builder /src/deps/db-sync/node_modules ./db-sync/node_modules
+COPY deps/valorian-server/auth.mjs deps/valorian-server/server.mjs deps/valorian-server/cli.mjs ./
 
-COPY --from=builder /data/static /usr/share/nginx/html
+RUN mkdir -p /data && chown node:node /data
+USER node
+VOLUME /data
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+  CMD node -e "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "server.mjs"]

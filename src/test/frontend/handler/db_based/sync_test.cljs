@@ -154,7 +154,7 @@
                           (is false (str e))
                           (finish-async-test! done)))))))
 
-(deftest rtc-create-graph-defaults-e2ee-enabled-test
+(deftest rtc-create-graph-defaults-e2ee-disabled-test
   (async done
          (let [worker-calls (atom [])]
            (-> (p/with-redefs [db-sync/http-base (fn [] "http://base")
@@ -162,15 +162,15 @@
                                state/<invoke-db-worker (fn [& args]
                                                          (swap! worker-calls conj args)
                                                          (p/resolved {:graph-id "graph-2"
-                                                                      :graph-e2ee? true}))]
+                                                                      :graph-e2ee? false}))]
                  (db-sync/<rtc-create-graph! "logseq_db_demo"))
                (p/then (fn [result]
                          (is (= {:graph-id "graph-2"
-                                 :graph-e2ee? true}
+                                 :graph-e2ee? false}
                                 result))
                          (is (= [[:thread-api/db-sync-create-remote-graph
                                   "logseq_db_demo"
-                                  true
+                                  false
                                   true]]
                                 @worker-calls))
                          (finish-async-test! done)))
@@ -476,12 +476,12 @@
                                           :auth/access-token "access-token"
                                           :auth/refresh-token "refresh-token"
                                           :auth/oauth-token-url nil
+                                          :auth/oauth-domain nil
+                                          :auth/oauth-client-id nil
                                           :user/info {:sub "user-1"}}
-                                   (seq config/OAUTH-DOMAIN)
-                                   (assoc :auth/oauth-domain config/OAUTH-DOMAIN)
-
-                                   (seq config/COGNITO-CLIENT-ID)
-                                   (assoc :auth/oauth-client-id config/COGNITO-CLIENT-ID))
+                                   (config/oauth-token-url)
+                                   (assoc :auth/oauth-token-url (config/oauth-token-url)
+                                          :auth/oauth-client-id config/AUTH-CLIENT-ID))
                                 (second (first @calls))))
                          (is (= [:thread-api/db-sync-start "demo-graph"]
                                 (second @calls)))
@@ -554,77 +554,6 @@
                          (is (= false (:graph-ready-for-use? (first graphs))))
                          (is (= false (:graph-ready-for-use? (first @graphs-state))))
                          (is (empty? @ensure-calls))
-                         (finish-async-test! done)))
-               (p/catch (fn [error]
-                          (is false (str error))
-                          (finish-async-test! done)))
-               (p/finally (fn []
-                            (reset! state/*db-worker worker-prev)
-                            (state/replace-state! state-prev)))))))
-
-(deftest get-remote-graphs-ensures-user-rsa-keys-when-server-missing-test
-  (async done
-         (let [worker-prev @state/*db-worker
-               state-prev (state/get-state)
-               ensure-calls (atom [])]
-           (state/set-auth-id-token "id-token-1")
-           (reset! state/*db-worker :worker)
-           (-> (p/with-redefs [db-sync/http-base (fn [] "http://base")
-                               user-handler/<ensure-id&access-token! (fn [] (p/resolved true))
-                               db-sync/fetch-json (fn [_url _opts _schema]
-                                                    (p/resolved {:graphs []
-                                                                 :user-rsa-keys-exists? false}))
-                               state/<invoke-db-worker (fn [& args]
-                                                         (when (= :thread-api/db-sync-ensure-user-rsa-keys
-                                                                  (first args))
-                                                           (swap! ensure-calls conj args))
-                                                         (p/resolved {:public-key "pk"}))
-                               state/set-state! (fn [& _] nil)
-                               repo-handler/refresh-repos! (fn [] nil)]
-                 (db-sync/<get-remote-graphs))
-               (p/then (fn [_]
-                         (is (= [[:thread-api/db-sync-ensure-user-rsa-keys
-                                  {:ensure-server? true
-                                   :server-rsa-keys-exists? false}]]
-                                @ensure-calls))
-                         (finish-async-test! done)))
-               (p/catch (fn [error]
-                          (is false (str error))
-                          (finish-async-test! done)))
-               (p/finally (fn []
-                            (reset! state/*db-worker worker-prev)
-                            (state/replace-state! state-prev)))))))
-
-(deftest get-remote-graphs-syncs-auth-before-ensuring-user-rsa-keys-test
-  (async done
-         (let [worker-prev @state/*db-worker
-               state-prev (state/get-state)
-               worker-calls (atom [])]
-           (state/set-auth-id-token "id-token-1")
-           (reset! state/*db-worker :worker)
-           (state/swap-state! assoc
-                  :auth/access-token "access-token-1"
-                  :auth/refresh-token "refresh-token-1"
-                  :auth/oauth-token-url "http://oauth/token"
-                  :auth/oauth-client-id "client-1")
-           (-> (p/with-redefs [db-sync/http-base (fn [] "http://base")
-                               user-handler/<ensure-id&access-token! (fn []
-                                                                       (p/resolved true))
-                               db-sync/fetch-json (fn [_url _opts _schema]
-                                                    (p/resolved {:graphs []
-                                                                 :user-rsa-keys-exists? false}))
-                               state/<invoke-db-worker (fn [& args]
-                                                         (swap! worker-calls conj args)
-                                                         (p/resolved {:public-key "pk"}))
-                               state/set-state! (fn [& _] nil)
-                               repo-handler/refresh-repos! (fn [] nil)]
-                 (db-sync/<get-remote-graphs))
-               (p/then (fn [_]
-                         (is (= [:thread-api/sync-app-state
-                                  :thread-api/db-sync-ensure-user-rsa-keys]
-                                (mapv first @worker-calls)))
-                         (is (= "refresh-token-1"
-                                (:auth/refresh-token (second (first @worker-calls)))))
                          (finish-async-test! done)))
                (p/catch (fn [error]
                           (is false (str error))

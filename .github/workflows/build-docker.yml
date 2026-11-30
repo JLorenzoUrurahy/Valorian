@@ -1,44 +1,47 @@
 name: Build-Docker
 
+# Builds the Valorian server image (web app + accounts + sync) and publishes it
+# to ghcr.io/<owner>/valorian. The VPS only pulls the image; it never builds.
 on:
   workflow_dispatch:
-  workflow_call:
-  release:
-    types: [released]
+  push:
+    branches: [master]
 
-env:
-  CLOJURE_VERSION: '1.12.4.1618'
+permissions:
+  contents: read
+  packages: write
 
 jobs:
-
   build-docker:
-    runs-on: ubuntu-22.04
-
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          submodules: 'true'
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v1
 
       - name: Set up Docker Buildx
-        id: buildx
-        uses: docker/setup-buildx-action@v1
+        uses: docker/setup-buildx-action@v3
 
       - name: Docker Login
-        uses: docker/login-action@v1
+        uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/valorian" >> "$GITHUB_OUTPUT"
+
       - name: Build and push
-        uses: docker/build-push-action@v2
+        uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ghcr.io/${{ github.repository_owner }}/logseq-webapp:latest
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:latest
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
