@@ -28,9 +28,23 @@ Se o repositório for privado, abra `deploy/valorian/install.sh` no GitHub, copi
 
 O instalador instala o Docker, pergunta o endereço, baixa o Valorian, liga o HTTPS e pede o e-mail e a senha da sua conta (mínimo de 10 caracteres). No fim, abra o endereço no navegador e entre.
 
-### Servidor que já tem outro projeto
+### No mesmo servidor da DOT
 
-Dá para instalar no mesmo VPS. O instalador vê se as portas 80 e 443 (as do HTTPS) já estão em uso:
+É o jeito recomendado. Instale a DOT primeiro e depois rode o instalador do Valorian no mesmo VPS. Ele encontra a DOT em `/opt/dot` e:
+
+- põe o Valorian no mesmo conjunto de serviços da DOT;
+- faz o HTTPS da DOT atender os dois endereços (o da DOT e o do Valorian), cada um com o seu certificado;
+- guarda as notas num volume separado (`valorian_data`).
+
+O instalador cria dois arquivos em `/opt/dot` (`docker-compose.override.yml` e `Caddyfile.valorian`) e não altera os arquivos da DOT, então as atualizações dela continuam funcionando. Os comandos de contas e de manutenção abaixo passam a ser rodados em `/opt/dot`. Durante a instalação, o painel da DOT fica fora do ar por alguns segundos enquanto o HTTPS reinicia.
+
+O Valorian precisa de um endereço próprio, diferente do da DOT (ex.: `valorian.seudominio.com.br`), também apontando para o IP do servidor.
+
+Se você instalou o Valorian antes da DOT, pare-o (`cd /opt/valorian && docker compose down`), instale a DOT e rode o instalador do Valorian de novo. As notas são mantidas.
+
+### Servidor que já tem outro projeto (sem ser a DOT)
+
+O instalador vê se as portas 80 e 443 (as do HTTPS) já estão em uso:
 
 - **Livres:** o Valorian cuida do próprio HTTPS, como num servidor novo.
 - **Ocupadas por outro projeto:** o Valorian fica numa porta interna, a partir de `127.0.0.1:8380`, sem mexer no outro projeto. No fim, o instalador mostra o bloco pronto para você colar no proxy que já existe (Caddy ou nginx) e ligar o endereço do Valorian a essa porta.
@@ -95,7 +109,7 @@ O grafo precisa estar **sem criptografia de ponta a ponta** (é o padrão no Val
 
 | O quê | Comando (em `/opt/valorian`) |
 | --- | --- |
-| Atualizar | `docker compose pull && docker compose up -d` |
+| Atualizar | `docker compose pull valorian && docker compose up -d` |
 | Ver registros | `docker compose logs -f valorian` |
 | Cópia de segurança | `docker run --rm -v valorian_data:/data -v /var/backups:/out alpine tar czf /out/valorian-$(date +%F).tgz -C /data .` |
 

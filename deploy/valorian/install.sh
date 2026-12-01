@@ -6,6 +6,7 @@ set -euo pipefail
 
 DIR="${VALORIAN_DIR:-/opt/valorian}"
 IMAGE="${VALORIAN_IMAGE:-ghcr.io/jlorenzoururahy/valorian:latest}"
+DOT_DIR="${DOT_DIR:-/opt/dot}"
 
 say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
 die()  { printf '\033[31mErro: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -36,13 +37,24 @@ fi
 old() { [ -f .env ] && grep -E "^$1=" .env | cut -d= -f2- || true; }
 port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
-# Servidor só para o Valorian: ele mesmo cuida do HTTPS nas portas 80 e 443.
-# Servidor já com outro projeto: se 80/443 estão ocupadas, o Valorian fica
-# numa porta interna e o proxy que já existe (nginx, Caddy...) aponta para ela.
+# Três jeitos de instalar, escolhidos sozinhos:
+#   dot    a DOT já está neste servidor: o Valorian entra no mesmo conjunto de
+#          serviços e o HTTPS da DOT passa a atender os dois endereços.
+#   caddy  servidor só para o Valorian: ele mesmo cuida do HTTPS (80 e 443).
+#   proxy  80/443 ocupadas por outro projeto: o Valorian fica numa porta
+#          interna e o proxy que já existe (nginx, Caddy...) aponta para ela.
 MODE="$(old VALORIAN_MODE)"
-if [ -z "$MODE" ]; then
+if [ -f "$DOT_DIR/docker-compose.yml" ] && grep -q '^  caddy:' "$DOT_DIR/docker-compose.yml"; then
+  if [ "$MODE" = caddy ] && [ -f docker-compose.yml ]; then
+    echo "A DOT está neste servidor: passando o Valorian para o HTTPS dela. As notas são mantidas."
+    docker compose down
+    rm docker-compose.yml
+  fi
+  MODE=dot
+elif [ -z "$MODE" ]; then
   if port_busy 80 || port_busy 443; then MODE=proxy; else MODE=caddy; fi
 fi
+RUN="$DIR"
 PORT="$(old VALORIAN_PORT)"
 if [ "$MODE" = proxy ] && [ -z "$PORT" ]; then
   PORT=8380
@@ -51,7 +63,44 @@ fi
 
 ( umask 077; printf 'DOMAIN=%s\nVALORIAN_IMAGE=%s\nVALORIAN_MODE=%s\nVALORIAN_PORT=%s\n' "$DOMAIN" "$IMAGE" "$MODE" "$PORT" > .env )
 
-if [ "$MODE" = caddy ]; then
+if [ "$MODE" = dot ]; then
+RUN="$DOT_DIR"
+DOT_DOMAIN="$(grep -E '^DOMAIN=' "$DOT_DIR/.env" | cut -d= -f2- | tr -d "'\"")"
+[ -n "$DOT_DOMAIN" ] || die "não achei o endereço da DOT em $DOT_DIR/.env. Termine de instalar a DOT e repita."
+[ "$DOT_DOMAIN" != "$DOMAIN" ] || die "o Valorian precisa de um endereço diferente do da DOT ($DOT_DOMAIN)."
+# Arquivos próprios do Valorian dentro da pasta da DOT. O docker compose lê o
+# "override" sozinho, e as atualizações da DOT não mexem nele.
+cat > "$DOT_DIR/Caddyfile.valorian" <<CADDY
+$DOT_DOMAIN {
+	reverse_proxy app:3000
+}
+
+$DOMAIN {
+	reverse_proxy valorian:8080
+}
+CADDY
+cat > "$DOT_DIR/docker-compose.override.yml" <<YAML
+# Gerado pelo instalador do Valorian ($DIR). Para refazer, rode-o de novo.
+services:
+  valorian:
+    image: $IMAGE
+    restart: unless-stopped
+    environment:
+      VALORIAN_ISSUER: https://$DOMAIN/auth
+    volumes:
+      - valorian_data:/data
+
+  caddy:
+    depends_on: [app, valorian]
+    command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    volumes:
+      - ./Caddyfile.valorian:/etc/caddy/Caddyfile:ro
+
+volumes:
+  valorian_data:
+    name: valorian_data
+YAML
+elif [ "$MODE" = caddy ]; then
 cat > docker-compose.yml <<'YAML'
 services:
   valorian:
@@ -94,6 +143,7 @@ volumes:
 YAML
 fi
 
+cd "$RUN"
 say "3/5 Baixando o Valorian"
 if ! docker compose pull valorian; then
   die "não consegui baixar $IMAGE. Se o pacote no GitHub for privado, rode 'docker login ghcr.io' (usuário do GitHub e um token com permissão read:packages) e repita."
@@ -104,10 +154,11 @@ if [ "$MODE" = caddy ] && command -v ufw >/dev/null; then
   ufw allow 22/tcp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw --force enable >/dev/null
 fi
 docker compose up -d
+if [ "$MODE" = dot ]; then docker compose up -d --force-recreate caddy; fi
 
 say "5/5 Sua conta"
 if docker compose exec -T valorian node cli.mjs list | grep -q '@'; then
-  echo "Já existe conta. Para criar outra: cd $DIR && docker compose exec valorian node cli.mjs create-user"
+  echo "Já existe conta. Para criar outra: cd $RUN && docker compose exec valorian node cli.mjs create-user"
 else
   docker compose exec valorian node cli.mjs create-user
 fi
@@ -143,8 +194,8 @@ fi
 
 say "Pronto: https://$DOMAIN"
 cat <<TXT
-Comandos úteis (dentro de $DIR):
-  Atualizar:       docker compose pull && docker compose up -d
+Comandos úteis (dentro de $RUN):
+  Atualizar:       docker compose pull valorian && docker compose up -d
   Trocar a senha:  docker compose exec valorian node cli.mjs set-password
   Registros:       docker compose logs -f valorian
 TXT
