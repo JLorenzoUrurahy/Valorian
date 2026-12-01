@@ -154,13 +154,17 @@
           (state/set-state! :auth/current-login-user old-login-user)
           (reset! state/*db-worker old-worker))))))
 
-(deftest can-list-remote-graphs-uses-default-server-test
+(deftest sync-needs-a-valorian-server-test
   (with-redefs [config/dev? false
-                config/get-custom-sync-server-url (constantly nil)
-                state/user-groups (constantly #{})
                 user-handler/logged-in? (constantly true)]
-    (is (false? (user-handler/rtc-group?)))
-    (is (true? (user-handler/can-list-remote-graphs?)))))
+    (testing "the server the app was opened from enables sync"
+      (with-redefs [config/db-sync-http-base (constantly "https://valorian.example")]
+        (is (true? (user-handler/rtc-group?)))
+        (is (true? (user-handler/can-list-remote-graphs?)))))
+    (testing "no server, no sync"
+      (with-redefs [config/db-sync-http-base (constantly nil)]
+        (is (false? (user-handler/rtc-group?)))
+        (is (false? (user-handler/can-list-remote-graphs?)))))))
 
 (deftest logout-skips-e2ee-password-clear-when-db-worker-missing-test
   (testing "logout should not call db-worker API when db-worker is unavailable"

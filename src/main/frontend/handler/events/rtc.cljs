@@ -83,11 +83,9 @@
         last-state (atom ::not-set)
         app-state (fn []
                     (cond-> (update-vals state-atoms deref)
-                      (seq config/OAUTH-DOMAIN)
-                      (assoc :auth/oauth-domain config/OAUTH-DOMAIN)
-
-                      (seq config/COGNITO-CLIENT-ID)
-                      (assoc :auth/oauth-client-id config/COGNITO-CLIENT-ID)))
+                      (config/oauth-token-url)
+                      (assoc :auth/oauth-token-url (config/oauth-token-url)
+                             :auth/oauth-client-id config/AUTH-CLIENT-ID)))
         sync! (fn []
                 (let [m (app-state)]
                   (when-not (= @last-state m)

@@ -1,0 +1,445 @@
+/*
+ * Valorian theme — "arquivo vivo".
+ * Mineral paper pages, a deep pine sidebar spine with brass marks,
+ * Bricolage Grotesque for titles and Instrument Sans for reading.
+ * Applies to the default accent (data-color=logseq); other accent
+ * choices in Settings keep their own colours but share the typography.
+ */
+
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('./fonts/bricolage-grotesque-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('./fonts/instrument-sans-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('./fonts/instrument-sans-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('./fonts/instrument-sans-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('./fonts/instrument-sans-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------- Tokens ---------- */
+
+:root {
+  --v-font-display: 'Bricolage Grotesque', 'Instrument Sans', system-ui, sans-serif;
+  --v-font-text: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ls-font-family: var(--v-font-text);
+  --ls-page-title-size: 2.75rem;
+  --ls-left-sidebar-width: 256px;
+}
+
+html[data-theme=light][data-color=logseq] {
+  --v-paper: #f1f2ee;
+  --v-surface: #f8f8f5;
+  --v-line: #dcdfd8;
+  --v-ink: #1d2624;
+  --v-ink-soft: #5a6662;
+  --v-spine: #15302b;
+  --v-spine-raised: #1f423b;
+  --v-spine-text: #c3d2cc;
+  --v-spine-text-strong: #f1f2ee;
+  --v-link: #1f7a6c;
+  --v-link-strong: #145449;
+  --v-brass: #a87a1f;
+  --v-brass-bright: #c99a3e;
+  --v-brass-wash: #ecdcb3;
+
+  --background: 75 11% 94%;
+  --foreground: 165 13% 13%;
+  --primary: 171 59% 30%;
+  --primary-foreground: 75 11% 96%;
+  --accent: 171 59% 30%;
+  --accent-foreground: 75 11% 96%;
+  --ring: 171 59% 30%;
+  --popover: 60 14% 97%;
+  --card: 60 14% 97%;
+  --border: 90 7% 86%;
+
+  --lx-gray-01: var(--rx-sage-01);
+  --lx-gray-02: var(--rx-sage-02);
+  --lx-gray-03: var(--rx-sage-03);
+  --lx-gray-04: var(--rx-sage-04);
+  --lx-gray-05: var(--rx-sage-05);
+  --lx-gray-06: var(--rx-sage-06);
+  --lx-gray-07: var(--rx-sage-07);
+  --lx-gray-08: var(--rx-sage-08);
+  --lx-gray-09: var(--rx-sage-09);
+  --lx-gray-10: var(--rx-sage-10);
+  --lx-gray-11: var(--rx-sage-11);
+  --lx-gray-12: var(--rx-sage-12);
+}
+
+html[data-theme=dark][data-color=logseq] {
+  --v-paper: #0f1513;
+  --v-surface: #151d1b;
+  --v-line: #26322f;
+  --v-ink: #d9e2de;
+  --v-ink-soft: #95a39e;
+  --v-spine: #112622;
+  --v-spine-raised: #1c3a33;
+  --v-spine-text: #a7b8b2;
+  --v-spine-text-strong: #eef3f0;
+  --v-link: #5bc0ae;
+  --v-link-strong: #8fd9cb;
+  --v-brass: #d7ab55;
+  --v-brass-bright: #e6c070;
+  --v-brass-wash: #3a3120;
+
+  --background: 156 17% 7%;
+  --foreground: 153 13% 87%;
+  --primary: 169 45% 55%;
+  --primary-foreground: 156 17% 7%;
+  --accent: 160 16% 13%;
+  --accent-foreground: 153 13% 92%;
+  --ring: 169 45% 55%;
+  --secondary: 160 16% 15%;
+  --secondary-foreground: 153 13% 92%;
+  --muted: 160 16% 11%;
+  --border: 163 13% 17%;
+  --card: 160 16% 10%;
+  --card-foreground: 153 13% 87%;
+  --popover: 160 16% 10%;
+  --input: 163 13% 22%;
+
+  --lx-gray-01: var(--v-paper);
+  --lx-gray-02: var(--v-surface);
+  --lx-gray-03: #1a2422;
+  --lx-gray-04: #1f2b28;
+  --lx-gray-05: #26332f;
+  --lx-gray-06: #2e3c38;
+  --lx-gray-07: #3a4a45;
+  --lx-gray-08: #4b5d57;
+  --lx-gray-09: #6b7d77;
+  --lx-gray-10: #7f918b;
+  --lx-gray-11: var(--v-ink-soft);
+  --lx-gray-12: var(--v-ink);
+
+  background-color: var(--v-paper);
+}
+
+html[data-color=logseq][data-theme] {
+  --ls-primary-background-color: var(--v-paper);
+  --ls-secondary-background-color: var(--v-surface);
+  --ls-tertiary-background-color: var(--lx-gray-03);
+  --ls-quaternary-background-color: var(--lx-gray-04);
+  --ls-table-tr-even-background-color: var(--v-surface);
+  --ls-block-properties-background-color: var(--v-surface);
+  --ls-page-properties-background-color: var(--v-surface);
+  --ls-active-primary-color: var(--v-link);
+  --ls-active-secondary-color: var(--v-link-strong);
+  --ls-border-color: var(--v-line);
+  --ls-secondary-border-color: var(--v-line);
+  --ls-tertiary-border-color: color-mix(in srgb, var(--v-line) 60%, transparent);
+  --ls-guideline-color: color-mix(in srgb, var(--v-ink) 10%, transparent);
+  --ls-primary-text-color: var(--v-ink);
+  --ls-secondary-text-color: var(--v-ink);
+  --ls-title-text-color: var(--v-ink);
+  --ls-header-button-background: var(--v-ink);
+  --ls-link-text-color: var(--v-link);
+  --ls-link-text-hover-color: var(--v-link-strong);
+  --ls-link-ref-text-color: var(--v-link);
+  --ls-link-ref-text-hover-color: var(--v-link-strong);
+  --ls-block-ref-link-text-color: var(--v-link);
+  --ls-tag-text-color: var(--v-brass);
+  --ls-tag-text-hover-color: var(--v-brass-bright);
+  --ls-tag-text-opacity: 1;
+  --ls-block-bullet-color: color-mix(in srgb, var(--v-ink) 38%, transparent);
+  --ls-block-bullet-active-color: var(--v-brass);
+  --ls-block-bullet-border-color: color-mix(in srgb, var(--v-brass) 35%, transparent);
+  --ls-block-highlight-color: color-mix(in srgb, var(--v-link) 14%, transparent);
+  --ls-selection-background-color: var(--v-brass-wash);
+  --ls-selection-text-color: var(--v-ink);
+  --ls-page-checkbox-color: var(--v-link);
+  --ls-page-checkbox-border-color: var(--v-ink-soft);
+  --ls-page-blockquote-bg-color: var(--v-surface);
+  --ls-page-blockquote-border-color: var(--v-brass);
+  --ls-page-mark-color: var(--v-ink);
+  --ls-page-mark-bg-color: var(--v-brass-wash);
+  --ls-page-inline-code-bg-color: var(--v-surface);
+  --ls-icon-color: var(--v-ink-soft);
+  --ls-focus-ring-color: color-mix(in srgb, var(--v-link) 45%, transparent);
+  --ls-scrollbar-foreground-color: color-mix(in srgb, var(--v-ink) 14%, transparent);
+  --ls-scrollbar-background-color: transparent;
+  --ls-cloze-text-color: var(--v-link);
+  --ls-pie-fg-color: var(--v-link);
+  --ls-button-background-hsl: var(--primary);
+  --ls-button-background: hsl(var(--primary));
+  --left-sidebar-bg-color: var(--v-spine);
+
+  & body,
+  & #app-container,
+  & #main-container,
+  & .cp__header {
+    background-color: var(--v-paper);
+  }
+
+  & ::selection {
+    background-color: var(--v-brass-wash);
+    color: var(--v-ink);
+  }
+}
+
+/* ---------- Typography ---------- */
+
+body,
+.editor-wrapper textarea,
+.block-content {
+  font-family: var(--ls-font-family);
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+.block-content {
+  line-height: 1.65;
+}
+
+.ls-page-title .block-title-wrap,
+.ls-page-title .block-content,
+.ls-page-title textarea,
+.journal-title,
+.page-title,
+#journals .ls-page-title .block-title-wrap {
+  font-family: var(--v-font-display);
+  font-weight: 650;
+  font-variation-settings: 'opsz' 96;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  color: var(--ls-title-text-color);
+}
+
+.ls-page-title {
+  margin-bottom: 0.75rem;
+}
+
+.content h1,
+.content h2,
+.content h3,
+.block-content .h1,
+.block-content .h2,
+.block-content .h3 {
+  font-family: var(--v-font-display);
+  letter-spacing: -0.015em;
+}
+
+/* ---------- Sidebar spine ---------- */
+
+html[data-color=logseq] .left-sidebar-inner {
+  --lx-gray-03: color-mix(in srgb, var(--v-spine-raised) 60%, var(--v-spine));
+  --lx-gray-04: var(--v-spine-raised);
+  --lx-gray-05: var(--v-spine-raised);
+  --lx-gray-09: color-mix(in srgb, var(--v-spine-text) 55%, var(--v-spine));
+  --lx-gray-10: var(--v-spine-text);
+  --lx-gray-11: var(--v-spine-text);
+  --lx-gray-12: var(--v-spine-text-strong);
+  --ls-left-sidebar-text-color: var(--v-spine-text);
+  --ls-primary-text-color: var(--v-spine-text);
+  --ls-icon-color: var(--v-spine-text);
+
+  background-color: var(--v-spine);
+  color: var(--v-spine-text);
+
+  &.as-container {
+    border-right: 0;
+  }
+
+  .cp__graphs-selector > a.item {
+    font-family: var(--v-font-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--v-spine-text-strong);
+
+    .thumb {
+      background-color: var(--v-brass);
+      color: var(--v-spine);
+    }
+  }
+
+  .sidebar-navigations a.item,
+  .sidebar-content-group a.item {
+    position: relative;
+    color: var(--v-spine-text);
+    border-radius: 6px;
+
+    &:hover {
+      background-color: var(--v-spine-raised);
+      color: var(--v-spine-text-strong);
+    }
+
+    &.active {
+      background-color: var(--v-spine-raised);
+      color: var(--v-spine-text-strong);
+
+      &::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 7px;
+        bottom: 7px;
+        width: 3px;
+        border-radius: 0 3px 3px 0;
+        background-color: var(--v-brass-bright);
+      }
+
+      .ui__icon {
+        color: var(--v-brass-bright);
+        opacity: 1;
+      }
+    }
+  }
+
+  .sidebar-content-group-inner > .hd {
+    background-color: var(--v-spine);
+
+    .wrap-th {
+      color: var(--v-spine-text);
+      opacity: 0.6;
+    }
+  }
+
+  :is(li.recent-item, li.favorite-item) > a,
+  :is(li.recent-item, li.favorite-item) .page-title,
+  :is(li.recent-item, li.favorite-item) .page-title * {
+    color: var(--v-spine-text);
+  }
+
+  :is(li.recent-item, li.favorite-item) > a:hover {
+    background-color: var(--v-spine-raised);
+    color: var(--v-spine-text-strong);
+  }
+
+  .sidebar-content-group-name,
+  .sidebar-navigations-title,
+  .header-text {
+    color: color-mix(in srgb, var(--v-spine-text) 65%, var(--v-spine));
+  }
+
+  .keyboard-shortcut kbd,
+  .keyboard-shortcut .ui__button {
+    background-color: var(--v-spine-raised);
+    color: var(--v-spine-text);
+    border-color: transparent;
+  }
+}
+
+/* ---------- Header ---------- */
+
+html[data-color=logseq] main.theme-container-inner {
+  --left-sidebar-bg-color: var(--v-spine);
+}
+
+html[data-color=logseq] .cp__header {
+  box-shadow: none;
+  border-bottom: 0;
+}
+
+/* Carry the spine up through the header while the sidebar is open. */
+@media (min-width: 640px) {
+  html[data-color=logseq] .ls-left-sidebar-open .cp__header {
+    background: linear-gradient(
+      to right,
+      var(--v-spine) 0 var(--ls-left-sidebar-width),
+      var(--v-paper) var(--ls-left-sidebar-width)
+    );
+
+    > .l :is(button, a, svg) {
+      color: var(--v-spine-text);
+    }
+
+    > .l :is(button, a):hover {
+      color: var(--v-spine-text-strong);
+      background-color: var(--v-spine-raised);
+    }
+  }
+}
+
+/* ---------- Blocks ---------- */
+
+html[data-color=logseq] {
+  .bullet-container .bullet {
+    width: 6px;
+    height: 6px;
+    background-color: var(--ls-block-bullet-color);
+    transition: background-color 120ms ease;
+  }
+
+  .bullet-container.bullet-closed {
+    background-color: var(--ls-block-bullet-border-color);
+  }
+
+  .bullet-container.bullet-closed .bullet,
+  .bullet-container:hover .bullet {
+    background-color: var(--v-brass);
+  }
+
+  .block-children-left-border:hover {
+    --ls-block-left-color: var(--v-brass);
+  }
+
+  .page-ref {
+    color: var(--v-link);
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+    text-underline-offset: 3px;
+
+    &:hover {
+      color: var(--v-link-strong);
+      text-decoration-color: currentColor;
+    }
+  }
+
+  .bracket {
+    opacity: 0.22;
+  }
+
+  a.tag {
+    color: var(--ls-tag-text-color);
+    font-weight: 500;
+
+    &:hover {
+      color: var(--ls-tag-text-hover-color);
+    }
+  }
+
+  .ls-page-title a.tag {
+    font-family: var(--v-font-text);
+  }
+
+  .references-blocks-item {
+    --lx-bg-override: var(--v-surface);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-color=logseq] .bullet-container .bullet {
+    transition: none;
+  }
+}

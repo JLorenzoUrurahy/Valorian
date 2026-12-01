@@ -1,0 +1,10 @@
+.git
+**/node_modules
+static/js
+static/css
+deps/db-sync/worker/dist
+.shadow-cljs
+.cpcache
+**/.cpcache
+**/.shadow-cljs
+tmp

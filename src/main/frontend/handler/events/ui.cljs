@@ -415,9 +415,6 @@
   (hide-action-bar!)
   (state/set-state! :mobile/show-action-bar? false))
 
-(defevent! :user/logout [[_]]
-  (login/sign-out!))
-
 (defevent! :user/login [[_]]
   (if (mobile-util/native-platform?)
     (route-handler/redirect! {:to :user-login})
@@ -482,7 +479,9 @@
         :else
         (route-handler/redirect-to-page! (:block/uuid asset))))))
 
-(defn ensure-user-rsa-keys-if-possible!
+(defn- sync-db-worker-config!
+  "Send the fresh auth state and sync server to the db worker. Encryption keys
+  are created only when an encrypted graph is made, not at login."
   []
   (if @state/*db-worker
     (-> (p/do!
@@ -490,10 +489,9 @@
          (state/<invoke-db-worker :thread-api/set-db-sync-config
                                   {:enabled? true
                                    :ws-url (config/db-sync-ws-url)
-                                   :http-base (config/db-sync-http-base)})
-         (state/<invoke-db-worker :thread-api/db-sync-ensure-user-rsa-keys))
+                                   :http-base (config/db-sync-http-base)}))
         (p/catch (fn [error]
-                   (log/error :db-sync/ensure-user-rsa-keys-failed error)
+                   (log/error :db-sync/set-config-failed error)
                    nil)))
     (p/resolved nil)))
 
@@ -506,7 +504,7 @@
         (state/set-user-info! result)
         (when-let [uid (user-handler/user-uuid)]
           (sentry-event/set-user! uid)
-          (ensure-user-rsa-keys-if-possible!))
+          (sync-db-worker-config!))
         (when (user-handler/can-list-remote-graphs?)
           (async/<! (p->c (rtc-handler/<get-remote-graphs)))
           (when (= session (state/get-state :auth/graph-session))

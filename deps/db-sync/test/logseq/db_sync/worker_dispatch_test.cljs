@@ -509,17 +509,19 @@
 (defn- d1-results [rows]
   #js {:results (clj->js rows)})
 
-(deftest pat-management-requires-rtc-group-login-jwt-test
+(deftest pat-management-accepts-any-signed-in-user-test
   (async done
          (let [request (pat-management-request "GET" "/api/v1/personal-access-tokens")]
            (-> (p/with-redefs [auth/auth-claims
                                (fn [_ _]
-                                 (p/resolved #js {"sub" "user-1"
-                                                  "cognito:groups" #js ["beta-tester"]}))]
+                                 (p/resolved #js {"sub" "user-1"}))
+                               index/<personal-access-tokens-list
+                               (fn [_ user-id]
+                                 (p/resolved [{:id "pat-1" :user-id user-id}]))]
                  (p/let [response (dispatch/handle-worker-fetch request #js {"DB" #js {}})
                          body (json-body response)]
-                   (is (= 403 (.-status response)))
-                   (is (= "forbidden" (:error body)))))
+                   (is (= 200 (.-status response)))
+                   (is (= "pat-1" (-> body :tokens first :id)))))
                (p/then (fn [] (done)))
                (p/catch (fn [error]
                           (is false (str error))

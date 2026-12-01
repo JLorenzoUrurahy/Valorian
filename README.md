@@ -6,6 +6,10 @@
 
 Valorian é um fork do [Logseq](https://github.com/logseq/logseq): notas em Markdown guardadas no seu computador, links entre páginas, backlinks, visão em grafo e plugins.
 
+## Rodar no seu servidor (web)
+
+O Valorian roda como app web no seu VPS, com contas próprias, sincronização e uma API para a DOT. O passo a passo está em [`deploy/valorian/README.md`](deploy/valorian/README.md).
+
 ## Como rodar em modo de desenvolvimento
 
 Requisitos: Node.js, pnpm, Java (JDK 11+) e Clojure CLI.

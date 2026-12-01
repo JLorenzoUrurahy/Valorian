@@ -156,26 +156,6 @@
       nil)
     (p/resolved nil)))
 
-(defn- <ensure-user-rsa-keys-on-server!
-  [{:keys [server-rsa-keys-exists?]}]
-  (if (not= false server-rsa-keys-exists?)
-    (p/resolved nil)
-    (if @state/*db-worker
-      (-> (p/let [_ (<sync-auth-state-to-db-worker!)]
-            (state/<invoke-db-worker :thread-api/db-sync-ensure-user-rsa-keys
-                                    {:ensure-server? true
-                                     :server-rsa-keys-exists? false}))
-          (p/catch (fn [error]
-                     (log/error :db-sync/ensure-user-rsa-keys-failed
-                                {:error error
-                                 :reason :server-rsa-keys-missing})
-                     nil)))
-      (do
-        (log/warn :db-sync/ensure-user-rsa-keys-skipped
-                  {:reason :db-worker-not-ready
-                   :server-rsa-keys-exists? server-rsa-keys-exists?})
-        (p/resolved nil)))))
-
 (defn- <wait-for-db-worker-ready!
   []
   (if @state/*db-worker
@@ -213,11 +193,9 @@
     (cond-> (if (nil? (:git/current-repo payload))
               (dissoc payload :git/current-repo)
               payload)
-      (seq config/OAUTH-DOMAIN)
-      (assoc :auth/oauth-domain config/OAUTH-DOMAIN)
-
-      (seq config/COGNITO-CLIENT-ID)
-      (assoc :auth/oauth-client-id config/COGNITO-CLIENT-ID))))
+      (config/oauth-token-url)
+      (assoc :auth/oauth-token-url (config/oauth-token-url)
+             :auth/oauth-client-id config/AUTH-CLIENT-ID))))
 
 (defn- <sync-auth-state-to-db-worker!
   []
@@ -283,7 +261,7 @@
 
 (defn <rtc-create-graph!
   ([repo]
-   (<rtc-create-graph! repo true true))
+   (<rtc-create-graph! repo false true))
   ([repo graph-e2ee?]
    (<rtc-create-graph! repo graph-e2ee? true))
   ([repo graph-e2ee? graph-ready-for-use?]
@@ -370,10 +348,7 @@
                     resp (when (current-session?)
                            (fetch-json (str base "/graphs")
                                        {:method "GET"}
-                                       {:response-schema :graphs/list}))
-                    _ (when (current-session?)
-                        (<ensure-user-rsa-keys-on-server! {:server-rsa-keys-exists?
-                                                           (:user-rsa-keys-exists? resp)}))]
+                                       {:response-schema :graphs/list}))]
               (if (current-session?)
                 (let [graphs (remote-graph-list (:graphs resp))]
                   (state/set-state! :rtc/graphs graphs)

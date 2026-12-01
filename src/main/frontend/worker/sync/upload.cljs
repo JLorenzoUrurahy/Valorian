@@ -216,10 +216,10 @@
     temp))
 
 (defn- normalize-graph-e2ee?
+  "A graph is encrypted only when it says so; the Valorian server is the
+  owner's own and its API cannot read encrypted graphs."
   [graph-e2ee?]
-  (if (nil? graph-e2ee?)
-    true
-    (true? graph-e2ee?)))
+  (true? graph-e2ee?))
 
 (defn- graph-id->uuid
   [repo graph-id]
