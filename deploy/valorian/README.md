@@ -28,6 +28,17 @@ Se o repositório for privado, abra `deploy/valorian/install.sh` no GitHub, copi
 
 O instalador instala o Docker, pergunta o endereço, baixa o Valorian, liga o HTTPS e pede o e-mail e a senha da sua conta (mínimo de 10 caracteres). No fim, abra o endereço no navegador e entre.
 
+### Servidor que já tem outro projeto
+
+Dá para instalar no mesmo VPS. O instalador vê se as portas 80 e 443 (as do HTTPS) já estão em uso:
+
+- **Livres:** o Valorian cuida do próprio HTTPS, como num servidor novo.
+- **Ocupadas por outro projeto:** o Valorian fica numa porta interna, a partir de `127.0.0.1:8380`, sem mexer no outro projeto. No fim, o instalador mostra o bloco pronto para você colar no proxy que já existe (Caddy ou nginx) e ligar o endereço do Valorian a essa porta.
+
+Se o proxy que já existe roda dentro do Docker (Traefik, Nginx Proxy Manager, Easypanel, Coolify), ele não enxerga `127.0.0.1` do servidor. Nesse caso, ligue o Valorian à rede desse proxy, ou use o IP `172.17.0.1` no lugar de `127.0.0.1`.
+
+O Valorian é leve: parado, usa uns 160 MB de memória (reserve 512 MB para ter folga) e pouco disco além das suas notas.
+
 ### De onde vem o programa
 
 Cada mudança no ramo `master` do GitHub gera uma imagem nova em `ghcr.io/jlorenzoururahy/valorian` (ação **Build-Docker**). O servidor só baixa essa imagem; a construção pesada acontece no GitHub.

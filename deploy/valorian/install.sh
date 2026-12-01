@@ -33,8 +33,25 @@ if [ -n "$SERVER_IP" ] && [ "$SERVER_IP" != "$DNS_IP" ]; then
   printf '\033[33m! %s aponta para "%s", mas este servidor é %s. O HTTPS só funciona quando o DNS apontar para cá.\033[0m\n' "$DOMAIN" "${DNS_IP:-nada}" "$SERVER_IP"
 fi
 
-( umask 077; printf 'DOMAIN=%s\nVALORIAN_IMAGE=%s\n' "$DOMAIN" "$IMAGE" > .env )
+old() { [ -f .env ] && grep -E "^$1=" .env | cut -d= -f2- || true; }
+port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
+# Servidor só para o Valorian: ele mesmo cuida do HTTPS nas portas 80 e 443.
+# Servidor já com outro projeto: se 80/443 estão ocupadas, o Valorian fica
+# numa porta interna e o proxy que já existe (nginx, Caddy...) aponta para ela.
+MODE="$(old VALORIAN_MODE)"
+if [ -z "$MODE" ]; then
+  if port_busy 80 || port_busy 443; then MODE=proxy; else MODE=caddy; fi
+fi
+PORT="$(old VALORIAN_PORT)"
+if [ "$MODE" = proxy ] && [ -z "$PORT" ]; then
+  PORT=8380
+  while port_busy "$PORT"; do PORT=$((PORT + 1)); done
+fi
+
+( umask 077; printf 'DOMAIN=%s\nVALORIAN_IMAGE=%s\nVALORIAN_MODE=%s\nVALORIAN_PORT=%s\n' "$DOMAIN" "$IMAGE" "$MODE" "$PORT" > .env )
+
+if [ "$MODE" = caddy ]; then
 cat > docker-compose.yml <<'YAML'
 services:
   valorian:
@@ -59,6 +76,23 @@ volumes:
   data:
   caddy:
 YAML
+else
+cat > docker-compose.yml <<'YAML'
+services:
+  valorian:
+    image: ${VALORIAN_IMAGE}
+    restart: unless-stopped
+    environment:
+      VALORIAN_ISSUER: https://${DOMAIN}/auth
+    # Só este servidor enxerga a porta; o HTTPS fica com o proxy que já existe.
+    ports: ["127.0.0.1:${VALORIAN_PORT}:8080"]
+    volumes:
+      - data:/data
+
+volumes:
+  data:
+YAML
+fi
 
 say "3/5 Baixando o Valorian"
 if ! docker compose pull valorian; then
@@ -66,7 +100,9 @@ if ! docker compose pull valorian; then
 fi
 
 say "4/5 Iniciando"
-if command -v ufw >/dev/null; then ufw allow 22/tcp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw --force enable >/dev/null; fi
+if [ "$MODE" = caddy ] && command -v ufw >/dev/null; then
+  ufw allow 22/tcp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw --force enable >/dev/null
+fi
 docker compose up -d
 
 say "5/5 Sua conta"
@@ -74,6 +110,35 @@ if docker compose exec -T valorian node cli.mjs list | grep -q '@'; then
   echo "Já existe conta. Para criar outra: cd $DIR && docker compose exec valorian node cli.mjs create-user"
 else
   docker compose exec valorian node cli.mjs create-user
+fi
+
+if [ "$MODE" = proxy ]; then
+  say "Falta um passo: ligar o endereço ao Valorian no proxy que já roda neste servidor"
+  cat <<TXT
+As portas 80/443 já estavam em uso por outro projeto, então o Valorian ficou em
+127.0.0.1:$PORT. Acrescente um site para $DOMAIN no proxy que já existe:
+
+Caddy (Caddyfile):
+  $DOMAIN {
+      reverse_proxy 127.0.0.1:$PORT
+  }
+
+nginx (depois rode: certbot --nginx -d $DOMAIN):
+  server {
+      server_name $DOMAIN;
+      client_max_body_size 200m;
+      location / {
+          proxy_pass http://127.0.0.1:$PORT;
+          proxy_http_version 1.1;
+          proxy_set_header Upgrade \$http_upgrade;
+          proxy_set_header Connection "upgrade";
+          proxy_set_header Host \$host;
+          proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto \$scheme;
+          proxy_read_timeout 1h;
+      }
+  }
+TXT
 fi
 
 say "Pronto: https://$DOMAIN"
